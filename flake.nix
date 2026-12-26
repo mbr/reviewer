@@ -4,7 +4,7 @@
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
 
   outputs =
-    { nixpkgs, ... }:
+    { self, nixpkgs, ... }:
     let
       inherit (nixpkgs) lib;
       eachSystem = lib.genAttrs [
@@ -15,6 +15,9 @@
       reviewer = system: nixpkgs.legacyPackages.${system}.callPackage ./package.nix { };
     in
     {
+      homeManagerModules.default = import ./home-manager.nix self;
+      homeModules.default = self.homeManagerModules.default;
+
       packages = eachSystem (system: {
         default = reviewer system;
         reviewer = reviewer system;

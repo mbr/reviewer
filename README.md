@@ -22,9 +22,24 @@ npm run tauri build -- --debug --bundles app        # a debug Reviewer.app in ta
 
 Then register a repository: pick any local folder of it (the main clone or one of its worktrees). Reviewer never checks anything out or touches your working copies; the commits it fetches live under `refs/reviewer/` in your clone.
 
+## Nix and Home Manager
+
+On Apple Silicon Macs and Linux (x86-64 or ARM64), run `nix run` from the checkout, or `nix build` and launch `./result/bin/reviewer`. The package includes `git` and `gh`, plus a macOS app bundle or Linux desktop entry.
+
+To install through Home Manager, add `inputs.reviewer.url = "github:mbr/reviewer/linux-support";` to your flake and use the following home module:
+
+```nix
+{
+  imports = [ inputs.reviewer.homeModules.default ];
+  programs.reviewer.enable = true;
+}
+```
+
+Override `programs.reviewer.package` to use a different build. Configure GitHub access and MCP in Reviewer itself.
+
 ## Linux
 
-On Nix with flakes enabled, run `nix run` from the checkout, or `nix build` and launch `./result/bin/reviewer`. The package includes `git`, `gh`, a desktop entry and an icon. Linux builds use the system window frame and `Ctrl` shortcuts. Update through the package manager, not the in-app updater.
+Linux builds use the system window frame and `Ctrl` shortcuts. Update through the package manager, not the in-app updater.
 
 For development, use `nix develop` or install the [Tauri Linux prerequisites](https://v2.tauri.app/start/prerequisites/#linux) and the D-Bus development headers (`libdbus-1-dev` on Debian and Ubuntu). Run `npm ci` and `npm run tauri:dev`. To build a standalone executable, run `npm run tauri build -- --no-bundle`.
 
