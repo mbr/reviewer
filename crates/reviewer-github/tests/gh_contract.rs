@@ -4,9 +4,11 @@
 //! shapes the client sends. No network.
 
 #![cfg(unix)]
-// Windows: the stand-in gh is a shell script; phase 2 replaces it with a Rust test binary.
+// The stand-in gh needs a POSIX shell.
 
+use std::env;
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -24,29 +26,24 @@ struct FakeGh {
 
 impl FakeGh {
     fn new() -> Self {
-        let dir = tempfile::tempdir().unwrap();
-        let bin = dir.path().join("bin");
-        fs::create_dir(&bin).unwrap();
-        let d = dir.path().display();
-        let script = format!(
-            r#"#!/bin/sh
-d='{d}'
-n=$(/bin/cat "$d/counter" 2>/dev/null || echo 0)
-n=$((n + 1))
-echo "$n" > "$d/counter"
-printf '%s\n' "$@" > "$d/req-$n.args"
-/bin/cat > "$d/req-$n.stdin"
-if [ ! -f "$d/resp-$n.exit" ]; then echo "fake gh: no response queued for call $n" >&2; exit 99; fi
-if [ -f "$d/resp-$n.sleep" ]; then /bin/sleep "$(/bin/cat "$d/resp-$n.sleep")"; fi
-if [ -f "$d/resp-$n.stdout" ]; then /bin/cat "$d/resp-$n.stdout"; fi
-if [ -f "$d/resp-$n.stderr" ]; then /bin/cat "$d/resp-$n.stderr" >&2; fi
-exit "$(/bin/cat "$d/resp-$n.exit")"
-"#
-        );
-        let gh = bin.join("gh");
-        fs::write(&gh, script).unwrap();
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&gh, fs::Permissions::from_mode(0o755)).unwrap();
+        let dir = tempfile::tempdir().expect("fake gh directory");
+        // Writing an executable here races parallel forks on Linux: an inherited
+        // write descriptor can make exec fail with ETXTBSY even after we close it.
+        symlink(
+            Path::new(FIXTURES).join("fake-gh.sh"),
+            dir.path().join("gh"),
+        )
+        .expect("link fake gh");
+        // Keep the real gh off the injected PATH without assuming tools live in /bin.
+        let path = env::var_os("PATH").expect("test PATH");
+        for tool in ["cat", "sleep"] {
+            let program = env::split_paths(&path)
+                .map(|dir| dir.join(tool))
+                .find(|file| file.is_file())
+                .unwrap_or_else(|| panic!("missing {tool} on PATH"));
+            let target = std::path::absolute(program).expect("absolute test utility path");
+            symlink(target, dir.path().join(tool)).expect("link test utility");
+        }
         FakeGh { dir, queued: 0 }
     }
 
@@ -88,7 +85,7 @@ exit "$(/bin/cat "$d/resp-$n.exit")"
     }
 
     fn transport(&self) -> GhTransport {
-        GhTransport::with_path(self.dir.path().join("bin"))
+        GhTransport::with_path(self.dir.path())
     }
 
     fn calls(&self) -> usize {
