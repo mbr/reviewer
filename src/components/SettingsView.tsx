@@ -15,7 +15,8 @@ import {
   type ToolStatus,
 } from "../lib/core";
 import { displayPath } from "../lib/format";
-import { IS_MAC } from "../lib/platform";
+import { IS_LINUX, IS_WINDOWS } from "../lib/platform";
+import { PATH_SOURCE } from "../lib/platformCopy";
 import { GitHubAccessControls } from "./github/GitHubAccessSettings";
 import { ViewerSettings } from "./diff/ViewerSettings";
 import { AuditLogSection } from "./publish/AuditLog";
@@ -144,7 +145,11 @@ export function SettingsView({
                 }}
                 get={preferredEditor}
                 set={setPreferredEditor}
-                hint="Automatic uses the editor you used most recently."
+                hint={
+                  IS_LINUX
+                    ? "Automatic uses the first editor detected on your PATH."
+                    : "Automatic uses the editor you used most recently."
+                }
                 none="no editor found"
               />
               <AppSetting
@@ -156,8 +161,12 @@ export function SettingsView({
                 }}
                 get={preferredTerminal}
                 set={setPreferredTerminal}
-                hint="Automatic picks the third-party terminal you have installed, otherwise Terminal."
-                none="Terminal"
+                hint={
+                  IS_LINUX
+                    ? "Automatic uses the first terminal detected on your PATH."
+                    : "Automatic picks the third-party terminal you have installed, otherwise Terminal."
+                }
+                none={IS_LINUX ? "no terminal found" : "Terminal"}
               />
             </div>
           </section>
@@ -257,7 +266,7 @@ function CatalogTable({ catalog }: { catalog: Loadable<CatalogOperation[]> }) {
 
 function EnvironmentList({ environment }: { environment: Environment }) {
   // PATH's separator: `;` on Windows, where `:` follows every drive letter.
-  const folders = environment.searchPath.split(IS_MAC ? ":" : ";").filter(Boolean);
+  const folders = environment.searchPath.split(IS_WINDOWS ? ";" : ":").filter(Boolean);
   return (
     <dl className="mt-3 divide-y divide-separator rounded-lg border border-separator">
       <ToolRow label="git" tool={environment.git} />
@@ -270,7 +279,7 @@ function EnvironmentList({ environment }: { environment: Environment }) {
       <Row label="Search PATH">
         <details>
           <summary className="text-muted">
-            {folders.length} folders, {IS_MAC ? "from your shell" : "from Windows"}
+            {folders.length} folders, {PATH_SOURCE}
           </summary>
           <ul className="selectable mt-1 font-mono text-xs text-muted">
             {folders.map((dir, index) => (

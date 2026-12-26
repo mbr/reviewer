@@ -53,16 +53,16 @@ use Access::{Read, Write};
 use OperationId::*;
 
 // R13's "when" and W11's name say where pasted and downloaded files are kept.
-#[cfg(windows)]
+#[cfg(not(target_os = "macos"))]
 const R13_WHEN: &str =
     "following a PR, and refreshing it, for comments whose attachments aren't on this computer yet";
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 const R13_WHEN: &str =
     "following a PR, and refreshing it, for comments whose attachments aren't on this Mac yet";
-#[cfg(windows)]
+#[cfg(not(target_os = "macos"))]
 const W11_NAME: &str =
     "Upload an image or video pasted into a comment, kept on this computer until then";
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 const W11_NAME: &str =
     "Upload an image or video pasted into a comment, kept on this Mac until then";
 

@@ -6,7 +6,11 @@
  */
 import { useEffect, useSyncExternalStore } from "react";
 import { core, errorMessage, type AvailableUpdate } from "../../lib/core";
+import { IS_LINUX } from "../../lib/platform";
 import { usePreference } from "../diff/preferences";
+
+/** Linux installations are updated outside Reviewer. */
+export const SUPPORTS_SELF_UPDATE = !IS_LINUX;
 
 /** Check for updates on launch and every few hours (on by default). */
 export const CHECK_FOR_UPDATES = "updates.checkAutomatically";
@@ -48,7 +52,7 @@ function subscribe(listener: () => void) {
 
 /** Asks the latest release. A failed check (offline) keeps what an earlier one found. */
 export async function checkForUpdate(): Promise<void> {
-  if (state.checking) return;
+  if (!SUPPORTS_SELF_UPDATE || state.checking) return;
   update({ checking: true });
   try {
     const available = await core.checkForUpdate();
@@ -75,7 +79,7 @@ export function useUpdate(): UpdateState {
 export function useAutomaticUpdateChecks() {
   const [automatic] = usePreference(CHECK_FOR_UPDATES, true);
   useEffect(() => {
-    if (!automatic) return;
+    if (!SUPPORTS_SELF_UPDATE || !automatic) return;
     const first = window.setTimeout(() => void checkForUpdate(), FIRST_CHECK_AFTER_MS);
     const every = window.setInterval(() => void checkForUpdate(), CHECK_EVERY_MS);
     return () => {

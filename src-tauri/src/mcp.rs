@@ -151,6 +151,8 @@ fn executable() -> String {
             // Only when `current_exe` fails; the binary is `reviewer.exe` on Windows (no test reaches it).
             if cfg!(windows) {
                 "reviewer.exe".into()
+            } else if cfg!(target_os = "linux") {
+                "reviewer".into()
             } else {
                 "/Applications/Reviewer.app/Contents/MacOS/reviewer".into()
             }

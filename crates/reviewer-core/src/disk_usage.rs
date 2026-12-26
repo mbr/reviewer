@@ -1,4 +1,4 @@
-//! How much Reviewer keeps on this Mac (Settings → System): its data directory (the database and
+//! How much Reviewer keeps locally (System settings): its data directory (the database and
 //! the downloaded images) and, per registered repository, its private refs and the objects only
 //! they reach in the clone.
 //!
@@ -45,7 +45,7 @@ pub struct RepositoryDiskUsage {
 }
 
 impl Core {
-    /// What Reviewer keeps on this Mac. Reads the clones (git), so call it off the UI thread.
+    /// Measures local disk usage. Reads the clones, so call it off the UI thread.
     pub fn disk_usage(&self) -> Result<DiskUsage> {
         let database = self.store.path().to_path_buf();
         let data_dir = database.parent().map(Path::to_path_buf).unwrap_or_default();

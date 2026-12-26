@@ -908,8 +908,8 @@ impl Core {
         })
     }
 
-    /// Uploads the files waiting on this Mac that the plan's bodies link, and links GitHub's
-    /// copies instead ([`Core::upload_local_attachments`]).
+    /// Uploads local files linked from the plan's bodies and substitutes GitHub's
+    /// links ([`Core::upload_local_attachments`]).
     /// Only the threads and replies when the review isn't submitted (`submits` false): nothing
     /// else is sent then.
     fn upload_plan_attachments(

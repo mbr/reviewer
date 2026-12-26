@@ -157,7 +157,7 @@ pub use threads::{
 use storage::Store;
 
 /// How to open a [`Core`]. The caller injects everything environment-specific, so the app passes
-/// its Application Support directory and shell PATH while tests pass temp dirs.
+/// its data directory and shell PATH while tests pass temp dirs.
 #[derive(Clone)]
 pub struct CoreConfig {
     data_dir: PathBuf,

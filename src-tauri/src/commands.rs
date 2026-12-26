@@ -155,11 +155,12 @@ pub async fn list_editors() -> Result<Editors, ErrorMessage> {
         .map_err(|error| ErrorMessage::new("internal", error.to_string()))
 }
 
-/// Opens the repository's main clone (or, failing that, its first worktree) in Finder (File
-/// Explorer on Windows), a terminal or an editor: `choice` is an id from [`list_terminals`] or
+/// Opens the main clone or first worktree in the default file manager, a
+/// terminal or an editor. `choice` is an id from [`list_terminals`] or
 /// [`list_editors`], or `None` for the automatic choice.
-/// Takes a repository id rather than a path, so the UI can only open registered repositories;
-/// `folder` picks one of its worktrees and must be one of them.
+///
+/// Only registered repositories can be opened. An explicit `folder` must be
+/// one of the repository's worktrees.
 #[tauri::command]
 pub async fn open_repository(
     app: AppHandle,
@@ -193,12 +194,12 @@ pub async fn open_repository(
     })?;
     tauri::async_runtime::spawn_blocking(move || match target {
         OpenTarget::Finder => app.opener().open_path(&folder, None::<&str>).map_err(|_| {
-            // The folder was moved or deleted since it was registered (no test reaches this);
-            // Windows calls its file manager File Explorer.
             let file_manager = if cfg!(windows) {
                 "File Explorer"
-            } else {
+            } else if cfg!(target_os = "macos") {
                 "Finder"
+            } else {
+                "The file manager"
             };
             format!("{file_manager} couldn't open {folder}.")
         }),

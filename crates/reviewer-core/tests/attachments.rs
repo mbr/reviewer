@@ -4,7 +4,7 @@
 //! and never downloaded again; offline downloads are retried on the next sync, failed ones a day
 //! later; none of it ever fails the sync.
 //!
-//! Files put into comment boxes (story 194): kept on this Mac (offline too) in the same cache, so
+//! Files put into comment boxes (story 194): kept locally in the same cache, so
 //! comments show them; publishing or Send now uploads them (W11) before anything else is written
 //! and sends GitHub's links. Files GitHub wouldn't take are refused when they're attached.
 //!
@@ -173,7 +173,7 @@ fn followed(place: impl FnOnce(&FakeGitHub, &PrRef)) -> Setup {
     }
 }
 
-/// Refreshes PR #1 on its own (its header's Refresh, ⌘R), as if the clock said `at`.
+/// Refreshes PR #1 on its own as if the clock said `at`.
 fn refresh_at(t: &Setup, at: SystemTime) -> SyncReport {
     let report = t
         .core
@@ -570,7 +570,7 @@ fn summary(body: &str) -> PublishRequest {
 }
 
 #[test]
-fn a_pasted_file_stays_on_this_mac_until_publishing_uploads_it() {
+fn a_pasted_file_stays_local_until_publishing_uploads_it() {
     let t = setup(|_, _| {});
     let database_id =
         t.s.github
@@ -665,7 +665,7 @@ fn a_pasted_file_stays_on_this_mac_until_publishing_uploads_it() {
         )
     );
 
-    // The published comment shows them from this Mac: refreshing downloads nothing.
+    // The published comment uses the local copies: refreshing downloads nothing.
     refresh_at(&t, hour(1));
     assert_eq!(t.fetcher.take_requests(), Vec::<String>::new());
     let remote_keys: Vec<String> = remote
@@ -779,7 +779,7 @@ fn a_file_github_wont_take_or_that_is_gone_stops_the_publish_with_nothing_writte
             .collect();
     assert_eq!(operations, vec![OperationId::W11]);
 
-    // A link to a file that isn't on this Mac (made up, or cleaned away).
+    // A link to a missing local file (made up, or cleaned away).
     t.s.github
         .set_permission(&t.pr.repo, Some(Permission::Write));
     t.s.github.clear_log();
@@ -788,9 +788,9 @@ fn a_file_github_wont_take_or_that_is_gone_stops_the_publish_with_nothing_writte
         .core
         .publish_review(t.id, 1, &summary(&made_up))
         .unwrap_err();
-    #[cfg(windows)]
+    #[cfg(not(target_os = "macos"))]
     let gone = "An image or video in what you're sending isn't on this computer any more.";
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
     let gone = "An image or video in what you're sending isn't on this Mac any more.";
     assert!(error.to_string().starts_with(gone), "{error}");
     let path = cached(&t.core, &[image.key.as_str()])[0]

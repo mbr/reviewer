@@ -21,6 +21,7 @@ import { usePreference } from "./diff/preferences";
 import { IconButton, Kbd, focusRing } from "./ui";
 import { useWindowWidth } from "./useWidth";
 import { isCommandShift } from "../lib/keys";
+import { DRAG_REGION } from "../lib/platform";
 
 /**
  * Whether the sidebar is folded to its rail, and how to change it. ⌘⇧S toggles it. In a narrow
@@ -116,7 +117,7 @@ export function Sidebar({
               <RepoIcon size={16} />
             </RailButton>
           </div>
-          <div data-tauri-drag-region className="w-full flex-1" />
+          <div data-tauri-drag-region={DRAG_REGION} className="w-full flex-1" />
           <div className="flex flex-col items-center gap-1 pb-3">
             <SyncRailButton progress={sync} githubStatus={githubStatus} onSyncNow={onSyncNow} />
             <UpdateFooterButton compact />

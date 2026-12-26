@@ -1,6 +1,6 @@
 /**
  * Settings › GitHub access: choose between the `gh` CLI login and a restricted fine-grained
- * personal access token (kept only in the macOS Keychain), how to create that token, "Test
+ * personal access token (kept only in the system credential store), how to create that token, "Test
  * connection" (reads only, never writes) and the read-only state of a token without write access.
  */
 import { Select } from "../Select";
@@ -74,9 +74,11 @@ export function GitHubAccessControls({ initialStatus }: { initialStatus: GitHubS
               onChoose={(next) => void change(() => core.setGithubAccessMode(next))}
               label="Fine-grained personal access token"
               note={
-                access?.token.set
-                  ? "Uses the token below, scoped to the permissions you gave it."
-                  : "Save a token below first."
+                access?.token.error
+                  ? "The token is unavailable. You can still use the GitHub CLI."
+                  : access?.token.set
+                    ? "Uses the token below, scoped to the permissions you gave it."
+                    : "Save a token below first."
               }
             />
           </div>
@@ -132,6 +134,7 @@ function ModeOption({
       <input
         type="radio"
         name="github-access-mode"
+        value={mode}
         checked={current === mode}
         disabled={disabled}
         onChange={() => onChoose(mode)}
@@ -160,6 +163,11 @@ function TokenRow({
         Token
       </label>
       <div className="space-y-2">
+        {access?.token.error && (
+          <p role="alert" className="selectable text-danger">
+            {access.token.error}
+          </p>
+        )}
         {access?.token.set && (
           <p>
             Saved in {SECRET_STORE} <span className="font-mono">••••{access.token.last4}</span>
@@ -197,7 +205,8 @@ function TokenRow({
           )}
         </form>
         <p className="text-subtle">
-          The token is stored only in {SECRET_STORE_LONG}, never in Reviewer's database.{IS_MAC ? "" : " Programs running as you can read it there; the gh login doesn't need it."}
+          The token is stored only in {SECRET_STORE_LONG}, never in Reviewer's database.
+          {!IS_MAC && " Other programs running as you may have access to it. The gh login doesn't need it."}
         </p>
       </div>
     </div>

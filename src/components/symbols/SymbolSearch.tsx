@@ -75,7 +75,7 @@ import { Highlighter, languageOf, type Segment } from "../diff/highlight";
 import "../diff/diff.css";
 import { Kbd } from "../ui";
 import { displayShortcut, isMod, isOtherMod } from "../../lib/keys";
-import { IS_MAC } from "../../lib/platform";
+import { DRAG_REGION, IS_MAC } from "../../lib/platform";
 
 /** Text search starts at this many characters (as the core's `MIN_TEXT_QUERY`). */
 const MIN_TEXT_QUERY = 3;
@@ -499,7 +499,7 @@ export function useSymbolSearch(
         className="fixed inset-0 z-50 flex flex-col bg-surface"
       >
         <header
-          data-tauri-drag-region
+          data-tauri-drag-region={DRAG_REGION}
           className={clsx(
             "titlebar flex shrink-0 items-center gap-3 border-b border-separator pr-3",
             // The macOS traffic lights sit over this bar's left end; Windows' window controls over
@@ -513,7 +513,7 @@ export function useSymbolSearch(
             {searching && <span className="shrink-0 text-2xs text-subtle">Searching…</span>}
           </div>
           <KindSwitch kind={kind} onSwitch={switchKind} />
-          <span className="truncate text-xs text-muted" data-tauri-drag-region>
+          <span className="truncate text-xs text-muted" data-tauri-drag-region={DRAG_REGION}>
             {source.type === "commit"
               ? source.label
               : number !== null

@@ -3,6 +3,7 @@
  * went wrong, with Reload and Copy details. Wraps the whole app in `main.tsx`.
  */
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { DRAG_REGION } from "../lib/platform";
 import { THIS_COMPUTER } from "../lib/platformCopy";
 
 interface State {
@@ -34,7 +35,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
       .join("\n\n");
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 bg-window p-8 text-fg">
-        <div data-tauri-drag-region className="titlebar fixed inset-x-0 top-0" />
+        {DRAG_REGION && <div data-tauri-drag-region className="titlebar fixed inset-x-0 top-0" />}
         <h1 className="text-lg font-semibold">Something went wrong while drawing Reviewer</h1>
         <p className="max-w-xl text-center text-sm text-muted">
           Your reviews, drafts and data are safe on {THIS_COMPUTER}. Reload to try again; if it happens

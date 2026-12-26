@@ -25,6 +25,7 @@ import {
   useDraftsPanel,
 } from "./store";
 import { isCommandShift } from "../../lib/keys";
+import { DRAG_REGION } from "../../lib/platform";
 import { THIS_COMPUTER } from "../../lib/platformCopy";
 import { isWindowControl } from "../windowControls";
 
@@ -135,7 +136,7 @@ function DraftsPanel({
       aria-label="Drafts"
     >
       <header
-        data-tauri-drag-region
+        data-tauri-drag-region={DRAG_REGION}
         className="titlebar flex shrink-0 items-center gap-2 border-b border-separator px-4"
       >
         <h2 className="text-base font-semibold">Drafts</h2>

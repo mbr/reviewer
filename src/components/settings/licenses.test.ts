@@ -13,13 +13,15 @@ function pkg(name: string, platforms: LicensedPackage["platforms"]): LicensedPac
 describe("packagesFor", () => {
   const all = [
     pkg("security-framework", ["macos"]),
-    pkg("serde", ["macos", "windows"]),
+    pkg("serde", ["linux", "macos", "windows"]),
+    pkg("webkit2gtk", ["linux"]),
     pkg("uds_windows", ["windows"]),
   ];
 
   it("keeps what ships on the platform, in order", () => {
     expect(packagesFor(all, "macos").map((p) => p.name)).toEqual(["security-framework", "serde"]);
     expect(packagesFor(all, "windows").map((p) => p.name)).toEqual(["serde", "uds_windows"]);
+    expect(packagesFor(all, "linux").map((p) => p.name)).toEqual(["serde", "webkit2gtk"]);
   });
 });
 
@@ -57,9 +59,16 @@ describe("the generated licenses", () => {
     expect(windows.some((p) => p.name === "security-framework")).toBe(false);
   });
 
-  it("ship npm packages, SQLite and the standard library on both", () => {
+  it("include WebKitGTK and the Secret Service transport on Linux", () => {
+    const names = packagesFor(DATA.packages, "linux").map((pkg) => pkg.name);
+    expect(names).toContain("webkit2gtk");
+    expect(names).toContain("dbus-secret-service");
+    expect(names).not.toContain("webview2-com");
+  });
+
+  it("ship npm packages, SQLite and the standard library on all platforms", () => {
     for (const p of DATA.packages.filter((p) => p.ecosystem !== "crate")) {
-      expect(p.platforms, p.name).toEqual(["macos", "windows"]);
+      expect(p.platforms, p.name).toEqual(["linux", "macos", "windows"]);
     }
   });
 });

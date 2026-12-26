@@ -32,32 +32,16 @@ pub fn socket_path(data_dir: &Path) -> PathBuf {
     data_dir.join(SOCKET_NAME)
 }
 
-/// The data folder the OS gives an app with bundle identifier `identifier`:
-/// `~/Library/Application Support/<identifier>` on macOS; on Windows `<identifier>` under the
-/// folder the `LOCALAPPDATA` variable names, which normally is the one Tauri's
-/// `app_local_data_dir` finds with its known-folder lookup.
+/// Finds the app's data folder without starting Tauri. On Unix its data and
+/// local data directories coincide: `~/Library/Application Support` on macOS,
+/// absolute `XDG_DATA_HOME` or `~/.local/share` on Linux. Windows uses local
+/// rather than roaming app data.
 pub fn data_dir_for(identifier: &str) -> Option<PathBuf> {
-    // Windows keeps per-user app data in %LOCALAPPDATA%, not under a Library folder.
+    #[cfg(unix)]
+    let base = dirs::data_dir()?;
     #[cfg(windows)]
-    {
-        let local = std::env::var_os("LOCALAPPDATA")?;
-        Some(PathBuf::from(local).join(identifier))
-    }
-    #[cfg(not(windows))]
-    {
-        data_dir_in_home(identifier)
-    }
-}
-
-#[cfg(not(windows))]
-fn data_dir_in_home(identifier: &str) -> Option<PathBuf> {
-    let home = std::env::var_os("HOME")?;
-    Some(
-        PathBuf::from(home)
-            .join("Library")
-            .join("Application Support")
-            .join(identifier),
-    )
+    let base = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
+    Some(base.join(identifier))
 }
 
 #[cfg(test)]

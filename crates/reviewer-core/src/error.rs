@@ -7,9 +7,9 @@ use crate::registry::RepositoryId;
 pub type Result<T, E = CoreError> = std::result::Result<T, E>;
 
 /// The Refresh shortcut, as the messages below name it.
-#[cfg(windows)]
+#[cfg(not(target_os = "macos"))]
 const REFRESH_SHORTCUT: &str = "Ctrl+R";
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 const REFRESH_SHORTCUT: &str = "⌘R";
 
 #[derive(Debug, thiserror::Error)]
@@ -255,7 +255,8 @@ impl std::fmt::Display for ErrorMessage {
     }
 }
 
-#[cfg(windows)]
+/// Tells the user how to put git on the app's PATH.
+#[cfg(not(target_os = "macos"))]
 fn git_not_found_message() -> String {
     format!(
         "Couldn't find `git` on your PATH. Install it with {}, then restart Reviewer.",
@@ -263,8 +264,8 @@ fn git_not_found_message() -> String {
     )
 }
 
-// macOS wording, kept as it was before Windows support.
-#[cfg(not(windows))]
+/// Describes both sources of git on macOS.
+#[cfg(target_os = "macos")]
 fn git_not_found_message() -> String {
     "Couldn't find `git` on your shell's PATH. Install it with `xcode-select --install` or Homebrew (`brew install git`), then restart Reviewer.".to_string()
 }

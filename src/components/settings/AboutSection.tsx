@@ -11,12 +11,18 @@ import clsx from "clsx";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import generated from "../../generated/third-party-licenses.json";
 import { core } from "../../lib/core";
-import { IS_MAC } from "../../lib/platform";
+import { PLATFORM } from "../../lib/platform";
 import { usePreference } from "../diff/preferences";
 import { FilterBox, useFilterShortcut } from "../FilterBox";
 import { ChevronDownIcon } from "../icons";
 import { Badge, Button, focusRing } from "../ui";
-import { CHECK_FOR_UPDATES, checkForUpdate, openUpdateDialog, useUpdate } from "../updates/store";
+import {
+  CHECK_FOR_UPDATES,
+  SUPPORTS_SELF_UPDATE,
+  checkForUpdate,
+  openUpdateDialog,
+  useUpdate,
+} from "../updates/store";
 import { packagesFor, type LicensedPackage, type ThirdPartyLicenses } from "./licenses";
 
 const DATA = generated as ThirdPartyLicenses;
@@ -56,12 +62,14 @@ function ReviewerSection() {
             <span className="selectable tabular-nums">
               {version === undefined ? "…" : (version ?? "—")}
             </span>
-            <UpdateStatus />
+            {SUPPORTS_SELF_UPDATE && <UpdateStatus />}
           </span>
         </Row>
-        <Row label="Updates">
-          <AutomaticChecks />
-        </Row>
+        {SUPPORTS_SELF_UPDATE && (
+          <Row label="Updates">
+            <AutomaticChecks />
+          </Row>
+        )}
         <Row label="Copyright">
           <span className="selectable">{reviewer.copyright.replace("(c)", "©")}</span>
         </Row>
@@ -144,8 +152,10 @@ function AutomaticChecks() {
   );
 }
 
+/** Notices for the current desktop platform. */
+const packages = packagesFor(DATA.packages, PLATFORM);
+
 function OpenSourceSection() {
-  const packages = useMemo(() => packagesFor(DATA.packages, IS_MAC ? "macos" : "windows"), []);
   const [filter, setFilter] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const input = useRef<HTMLInputElement>(null);

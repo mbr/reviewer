@@ -48,6 +48,15 @@ impl Default for GhTransport {
 }
 
 impl GhTransport {
+    /// How to install the GitHub CLI on this platform.
+    pub const INSTALL_HINT: &str = if cfg!(windows) {
+        "`winget install --id GitHub.cli`"
+    } else if cfg!(target_os = "macos") {
+        "`brew install gh`"
+    } else {
+        "your distribution's package manager (on Ubuntu, `sudo apt install gh`)"
+    };
+
     /// Uses the inherited PATH.
     pub fn new() -> Self {
         Self::default()

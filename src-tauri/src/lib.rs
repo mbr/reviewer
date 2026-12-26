@@ -1,22 +1,22 @@
-//! The Tauri shell. Deliberately thin: it captures the user's shell PATH, opens the core service
-//! with the app's local data folder (Application Support on macOS, `%LOCALAPPDATA%` on Windows),
+//! Opens the core service with the user's `PATH` and the app's data folder,
 //! and exposes core methods as Tauri commands.
-//! No business logic lives here (see `reviewer-core`).
 
-// The desktop integration (finding and launching apps, the PATH) is per platform: Windows builds
-// use the siblings in `src/windows/`, with the same public API.
+#[cfg_attr(target_os = "linux", path = "linux/apps.rs")]
 #[cfg_attr(windows, path = "windows/apps.rs")]
 mod apps;
 mod commands;
+#[cfg_attr(target_os = "linux", path = "linux/editors.rs")]
 #[cfg_attr(windows, path = "windows/editors.rs")]
 mod editors;
 mod github_token;
 mod identity;
 mod mcp;
+#[cfg_attr(target_os = "linux", path = "linux/shell_path.rs")]
 #[cfg_attr(windows, path = "windows/shell_path.rs")]
 mod shell_path;
 mod state;
 mod sync;
+#[cfg_attr(target_os = "linux", path = "linux/terminals.rs")]
 #[cfg_attr(windows, path = "windows/terminals.rs")]
 mod terminals;
 mod updates;
@@ -43,10 +43,9 @@ pub fn run() {
     // Before Tauri opens the window, and with it WebKit's folder.
     let moved = identity::move_folders(&context.config().identifier);
     let builder = tauri::Builder::default();
-    // macOS runs one copy of an app by itself; on Windows a second launch (the shortcut clicked
-    // twice) would open a second core on the same database. It brings the first window forward
-    // and exits instead. First in the chain, before any other plugin starts.
-    #[cfg(windows)]
+    // macOS already runs one copy. Elsewhere, focus the first window before
+    // any other plugin starts or a second core opens the same database.
+    #[cfg(not(target_os = "macos"))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.unminimize();
@@ -65,9 +64,8 @@ pub fn run() {
             .build(),
     );
     builder
-        // Links in the default browser, folders in Finder / File Explorer (`commands.rs`). Without
-        // its click handler for `<a target="_blank">`: every link goes through `open_url`, and the
-        // webview has no permission for the plugin's own commands.
+        // Use the default browser and file manager, but keep the plugin's
+        // click handler off: every link must go through `open_url`.
         .plugin(
             tauri_plugin_opener::Builder::new()
                 .open_js_links_on_click(false)
@@ -78,15 +76,18 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
             github_token::set_service(&app.config().identifier);
-            // `~/Library/Application Support/dev.elph.reviewer` on macOS (the same folder as
-            // `app_data_dir`), `%LOCALAPPDATA%\dev.elph.reviewer` on Windows.
             let data_dir = moved.and_then(|()| {
-                app.path().app_local_data_dir().map_err(|error| {
-                    // Windows has no Application Support folder (no test reaches this branch).
-                    let folder = if cfg!(windows) {
-                        "data folder"
-                    } else {
+                // Linux follows `XDG_DATA_HOME`. Windows keeps the database
+                // in `%LOCALAPPDATA%`, not the roaming profile.
+                #[cfg(target_os = "linux")]
+                let dir = app.path().app_data_dir();
+                #[cfg(not(target_os = "linux"))]
+                let dir = app.path().app_local_data_dir();
+                dir.map_err(|error| {
+                    let folder = if cfg!(target_os = "macos") {
                         "Application Support folder"
+                    } else {
+                        "data folder"
                     };
                     format!("Couldn't find the {folder}: {error}")
                 })

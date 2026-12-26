@@ -30,6 +30,7 @@ import {
   type TriageAction,
   type TriageDraft,
 } from "../../lib/core";
+import { DRAG_REGION } from "../../lib/platform";
 import { Markdown } from "../conversation/Markdown";
 import { draftLocation, shortHead } from "../drafts/format";
 import { requestDraftReveal, useDraftsChanged } from "../drafts/store";
@@ -261,7 +262,7 @@ function TriagePanel({ state, pr }: { state: TriageState; pr: FollowedPr | null 
       aria-label="Draft triage"
     >
       <header
-        data-tauri-drag-region
+        data-tauri-drag-region={DRAG_REGION}
         className="titlebar flex shrink-0 items-center gap-2 border-b border-separator px-4"
       >
         <GitCompareIcon size={14} className="shrink-0 text-warning" />

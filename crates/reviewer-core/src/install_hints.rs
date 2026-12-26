@@ -1,19 +1,20 @@
-//! The commands that install the tools Reviewer needs, worded for the platform it runs on.
+//! Platform-specific instructions for installing the tools Reviewer needs.
 
 /// How to install git.
-#[cfg(windows)]
-pub(crate) const INSTALL_GIT: &str = "`winget install --id Git.Git`";
-#[cfg(not(windows))]
-pub(crate) const INSTALL_GIT: &str = "`xcode-select --install` or `brew install git`";
+pub(crate) const INSTALL_GIT: &str = if cfg!(windows) {
+    "`winget install --id Git.Git`"
+} else if cfg!(target_os = "macos") {
+    "`xcode-select --install` or `brew install git`"
+} else {
+    "your distribution's package manager (on Ubuntu, `sudo apt install git`)"
+};
 
 /// How to get a newer git.
-#[cfg(windows)]
-pub(crate) const UPDATE_GIT: &str = "`winget install --id Git.Git`";
-#[cfg(not(windows))]
-pub(crate) const UPDATE_GIT: &str = "`brew install git`";
+pub(crate) const UPDATE_GIT: &str = if cfg!(target_os = "macos") {
+    "`brew install git`"
+} else {
+    INSTALL_GIT
+};
 
-/// How to install the GitHub CLI.
-#[cfg(windows)]
-pub(crate) const INSTALL_GH: &str = "`winget install --id GitHub.cli`";
-#[cfg(not(windows))]
-pub(crate) const INSTALL_GH: &str = "`brew install gh`";
+/// How to install the GitHub CLI, as in the transport's own diagnostic.
+pub(crate) const INSTALL_GH: &str = reviewer_github::GhTransport::INSTALL_HINT;

@@ -1,20 +1,18 @@
 #!/usr/bin/env node
 /**
  * Writes `src/generated/third-party-licenses.json`: the licenses of the third-party code that ships
- * in Reviewer (the macOS app and the Windows app), which Settings › About lists (story 230). Run it after changing dependencies
+ * in Reviewer, which Settings > About lists. Run it after changing dependencies
  * (`npm run licenses`) and commit the file; `scripts/release.sh` runs it too and stops when the
  * file comes out different.
  *
  * What ships, and so what's listed:
  *   - Rust: the crates linked into the app: the normal-dependency closure of the `reviewer` package
- *     (src-tauri) for each shipped target (TARGETS: aarch64-apple-darwin for macOS,
- *     x86_64-pc-windows-msvc for Windows), from `cargo metadata --filter-platform`, which works for
+ *     (src-tauri) for each shipped target, from `cargo metadata --filter-platform`, which works for
  *     any target on any host. Dev and build dependencies are left out (the test crates, build
  *     scripts' helpers); proc macros stay, as the code they write is compiled in.
  *   - Platforms: every package carries `platforms`, the sorted list of the apps it ships in
- *     ("macos", "windows"): a crate in only one target's closure (security-framework, uds_windows…)
- *     is tagged with that one; npm packages, Tailwind, SQLite and the Rust standard library ship in
- *     both. Settings › About shows each platform only what ships there. Nothing here depends on
+ *     across all its architectures. Shared dependencies are listed on every platform.
+ *     Settings > About shows each platform only what ships there. Nothing here depends on
  *     the host running the script.
  *   - npm: the production dependency closure from package-lock.json (what `npm ls --omit=dev
  *     --all` lists), less packages with no JavaScript or CSS at all (type declarations only).
@@ -43,12 +41,14 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUTPUT = "src/generated/third-party-licenses.json";
 const TEMPLATES = "scripts/license-texts";
-/** What ships: the app is built for Apple Silicon (README: Requirements) and for 64-bit Windows. */
+/** Collect the union of the native dependencies for each desktop platform. */
 const TARGETS = [
   { platform: "macos", triple: "aarch64-apple-darwin" },
   { platform: "windows", triple: "x86_64-pc-windows-msvc" },
+  { platform: "linux", triple: "aarch64-unknown-linux-gnu" },
+  { platform: "linux", triple: "x86_64-unknown-linux-gnu" },
 ];
-const ALL_PLATFORMS = TARGETS.map((target) => target.platform).sort(compareText);
+const ALL_PLATFORMS = [...new Set(TARGETS.map((target) => target.platform))].sort(compareText);
 const APP_CRATE = "reviewer";
 
 /** Licenses that only ask for their notice and text to come with the app. */
@@ -166,7 +166,8 @@ function rustCrates() {
     for (const id of closure) {
       if (workspace.has(id)) continue; // Reviewer's own crates
       packages.set(id, byId.get(id));
-      platformsOf.set(id, [...(platformsOf.get(id) ?? []), platform]);
+      if (!platformsOf.has(id)) platformsOf.set(id, new Set());
+      platformsOf.get(id).add(platform);
     }
   }
 
@@ -188,7 +189,7 @@ function rustCrates() {
         name: pkg.name,
         version: pkg.version,
         ecosystem: "crate",
-        platforms: platformsOf.get(id).sort(compareText),
+        platforms: [...platformsOf.get(id)].sort(compareText),
         expression: pkg.license,
         url: webUrl(pkg.repository) ?? webUrl(pkg.homepage) ?? cratesIo,
         source: cratesIo ?? webUrl(pkg.repository),

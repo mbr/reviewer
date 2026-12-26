@@ -215,7 +215,7 @@ impl Web {
         self.core.publish_review(self.id, self.pr, &comment(body))
     }
 
-    /// ⌘R: the PR read in full, threads included.
+    /// Refreshes the full PR, including its threads.
     fn sync(&self) {
         let report = self
             .core
@@ -646,6 +646,8 @@ fn pending_comments_are_edited_and_deleted_on_github_at_once() {
         matches!(error, CoreError::PendingCommentNotFound { .. }),
         "{error:?}"
     );
+    #[cfg(not(target_os = "macos"))]
+    assert!(error.to_string().contains("Ctrl+R"), "{error}");
     assert!(w.writes().is_empty());
     assert!(!w.thread("Retry how often, and why?").pending);
     assert_eq!(w.pending(), None);

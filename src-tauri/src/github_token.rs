@@ -1,5 +1,5 @@
-//! The restricted GitHub token (ticket 31), kept only in the macOS Keychain or Windows Credential
-//! Manager (service: the app's bundle identifier, `dev.elph.reviewer`; account `github-token`),
+//! The restricted GitHub token, kept only in the system credential store
+//! (service: the app's bundle identifier, `dev.elph.reviewer`; account `github-token`),
 //! and the choice between it and the `gh` CLI login.
 //!
 //! The token never leaves Rust except as [`TokenStatus`] ("set" plus its last four characters),
@@ -11,7 +11,7 @@ use std::sync::Once;
 use std::sync::{Arc, OnceLock};
 
 use keyring::Entry;
-use reviewer_core::{AccessMode, Core, ErrorMessage, GitHubAccess, SharedGitHub};
+use reviewer_core::{AccessMode, Core, ErrorMessage, GitHubAccess};
 use reviewer_github::{Client, PatTransport};
 #[cfg(target_os = "macos")]
 use security_framework::item::{ItemClass, ItemSearchOptions, Reference, SearchResult};
@@ -29,8 +29,10 @@ const ACCOUNT: &str = "github-token";
 /// Where the token is kept, as the error text names it.
 #[cfg(target_os = "macos")]
 const STORE: &str = "the macOS Keychain";
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
 const STORE: &str = "Windows Credential Manager";
+#[cfg(target_os = "linux")]
+const STORE: &str = "the desktop Secret Service";
 
 /// The Keychain service: the bundle identifier, so a build with another identifier (a demo
 /// instance) keeps its own token and never reads the regular app's.
@@ -52,6 +54,9 @@ pub struct TokenStatus {
     pub set: bool,
     /// The last four characters, for "••••abcd".
     pub last4: Option<String>,
+    /// A missing desktop credential service must not prevent choosing `gh`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 /// Settings › GitHub access: the mode, read-only state and token status together.
@@ -72,10 +77,13 @@ fn keychain_error(error: keyring::Error) -> ErrorMessage {
 }
 
 fn read() -> Result<Option<String>, ErrorMessage> {
-    if let Some(token) = stored()? {
-        return Ok(Some(token));
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(token) = stored()? {
+            return Ok(Some(token));
+        }
+        move_previous();
     }
-    move_previous();
     stored()
 }
 
@@ -86,10 +94,6 @@ fn stored() -> Result<Option<String>, ErrorMessage> {
         Err(error) => Err(keychain_error(error)),
     }
 }
-
-/// Nothing to move: no previous identifier ever shipped outside macOS.
-#[cfg(not(target_os = "macos"))]
-fn move_previous() {}
 
 /// Moves the token saved under the identifier Reviewer had until 0.1.6 to the current one. To
 /// macOS another app saved it, so it asks the user to allow reading it. When they don't, the token
@@ -143,6 +147,7 @@ pub fn token_status() -> Result<TokenStatus, ErrorMessage> {
     Ok(match read()? {
         Some(token) => TokenStatus {
             set: true,
+            error: None,
             last4: Some(
                 token
                     .chars()
@@ -157,14 +162,24 @@ pub fn token_status() -> Result<TokenStatus, ErrorMessage> {
         None => TokenStatus {
             set: false,
             last4: None,
+            error: None,
         },
     })
 }
 
 pub fn status(core: &Core) -> Result<AccessStatus, ErrorMessage> {
+    let token = match token_status() {
+        Ok(token) => token,
+        Err(error) if cfg!(target_os = "linux") => TokenStatus {
+            set: false,
+            last4: None,
+            error: Some(error.message),
+        },
+        Err(error) => return Err(error),
+    };
     Ok(AccessStatus {
         access: core.github_access(),
-        token: token_status()?,
+        token,
     })
 }
 
@@ -193,19 +208,30 @@ pub fn delete() -> Result<(), ErrorMessage> {
 /// In token mode without a saved token the client has an empty token, so GitHub answers 401 and
 /// Settings shows "token rejected". Call at startup and whenever the mode or token changes.
 pub fn apply_to_core(core: &Core, mode: AccessMode) -> Result<(), ErrorMessage> {
-    let observer = core.audit_observer();
-    let client: SharedGitHub = match mode {
-        AccessMode::Gh => Arc::new(
-            Client::gh(Some(shell_path::enriched_path().into())).with_write_observer(observer),
-        ),
-        AccessMode::Pat => {
-            let token = read()?.unwrap_or_default();
-            let transport = PatTransport::new(token)
-                .map_err(|error| ErrorMessage::new("github", error.to_string()))?;
-            Arc::new(Client::new(transport).with_write_observer(observer))
+    match mode {
+        AccessMode::Gh => {
+            let client = Client::gh(Some(shell_path::enriched_path().into()))
+                .with_write_observer(core.audit_observer());
+            core.set_github(Arc::new(client), mode)
+                .map_err(ErrorMessage::from)
         }
-    };
-    core.set_github(client, mode).map_err(ErrorMessage::from)
+        AccessMode::Pat => apply_token(core, read()?.unwrap_or_default()),
+    }
+}
+
+/// Restores token mode even if the desktop keyring is unavailable at startup.
+/// Keep offline reviews accessible without falling back to the CLI identity.
+pub fn restore_token(core: &Core) -> Result<(), ErrorMessage> {
+    apply_token(core, read().ok().flatten().unwrap_or_default())
+}
+
+/// Installs a client using only the supplied token.
+fn apply_token(core: &Core, token: String) -> Result<(), ErrorMessage> {
+    let transport =
+        PatTransport::new(token).map_err(|error| ErrorMessage::new("github", error.to_string()))?;
+    let client = Client::new(transport).with_write_observer(core.audit_observer());
+    core.set_github(Arc::new(client), AccessMode::Pat)
+        .map_err(ErrorMessage::from)
 }
 
 /// Rebuilds the client for the mode the core has stored (startup).

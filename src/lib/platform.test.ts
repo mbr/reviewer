@@ -1,13 +1,29 @@
-import { describe, expect, it } from "vitest";
-import { WINDOW_CONTROL_WIDTH, windowControlsWidth } from "./platform";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-describe("window controls width", () => {
-  it("is three 46px buttons on Windows", () => {
-    expect(WINDOW_CONTROL_WIDTH).toBe(46);
-    expect(windowControlsWidth(false)).toBe(138);
-  });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.resetModules();
+});
 
-  it("is nothing on macOS, whose traffic lights sit at the left", () => {
-    expect(windowControlsWidth(true)).toBe(0);
+describe("desktop webviews", () => {
+  it.each([
+    ["Macintosh; Intel Mac OS X 10_15_7", "mac", "0px", true],
+    ["Windows NT 10.0; Win64; x64", "windows", "138px", true],
+    ["X11; Linux x86_64", "linux", "0px", false],
+  ] as const)("configures window controls and updates for %s", async (system, platform, width, updates) => {
+    vi.stubGlobal("navigator", { userAgent: `Mozilla/5.0 (${system}) AppleWebKit/605.1.15` });
+    const root = { dataset: {}, style: { setProperty: vi.fn() } };
+    vi.stubGlobal("document", { documentElement: root });
+    const { installPlatformAttribute } = await import("./platform");
+    installPlatformAttribute();
+    expect(root.dataset).toEqual({ platform });
+    expect(root.style.setProperty).toHaveBeenCalledWith("--window-controls-width", width);
+
+    const { core } = await import("./core");
+    const check = vi.spyOn(core, "checkForUpdate").mockResolvedValue(null);
+    const { checkForUpdate } = await import("../components/updates/store");
+    await checkForUpdate();
+    expect(check).toHaveBeenCalledTimes(updates ? 1 : 0);
   });
 });

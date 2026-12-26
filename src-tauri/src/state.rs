@@ -37,10 +37,8 @@ impl AppState {
         let core = Core::open(CoreConfig::new(data_dir).tools(tools))
             .map(Arc::new)
             .map_err(ErrorMessage::from)?;
-        // Token mode (chosen in Settings › GitHub access) swaps the `gh` client for the Keychain
-        // token's. In `gh` mode, the default client is already in place.
         if core.github_access().mode == reviewer_core::AccessMode::Pat {
-            let _ = github_token::apply_stored_mode(&core);
+            github_token::restore_token(&core)?;
         }
         Ok(core)
     }

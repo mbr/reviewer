@@ -12,7 +12,7 @@
 import clsx from "clsx";
 import { createContext, forwardRef, useContext, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { IS_MAC } from "../lib/platform";
+import { DRAG_REGION, IS_MAC } from "../lib/platform";
 import { SidebarIcon } from "./diff/icons";
 import { IconButton } from "./ui";
 
@@ -27,8 +27,7 @@ export const TitleBarSlot = Slot.Provider;
  * chevron (`TITLE_BAR_BACK`), the title. The toggle's icon sits 6px into its 24px box
  * (79 + 6 = 67 + 18) and ends 6px before the box's end; the slot's 12px make 18 before a title.
  *
- * Windows has no lights to clear (its window controls are at the right): 6px put the toggle's icon
- * 12px from the edge (6 + 6).
+ * Elsewhere, 6px put the toggle's icon 12px from the edge (6 + 6).
  */
 const TRAFFIC_LIGHTS = IS_MAC ? 79 : 6;
 
@@ -49,10 +48,14 @@ export function TitleBar({
 }) {
   return (
     <header
-      data-tauri-drag-region
+      data-tauri-drag-region={DRAG_REGION}
       className="titlebar titlebar-main flex shrink-0 items-center border-b border-separator bg-window"
     >
-      <div data-tauri-drag-region className="h-full shrink-0" style={{ width: TRAFFIC_LIGHTS }} />
+      <div
+        data-tauri-drag-region={DRAG_REGION}
+        className="h-full shrink-0"
+        style={{ width: TRAFFIC_LIGHTS }}
+      />
       <IconButton
         label={sidebarCollapsed ? "Show sidebar (⌘⇧S)" : "Hide sidebar (⌘⇧S)"}
         onClick={onToggleSidebar}
@@ -78,7 +81,7 @@ export const TitleBarContent = forwardRef<
   return createPortal(
     <div
       ref={ref}
-      data-tauri-drag-region
+      data-tauri-drag-region={DRAG_REGION}
       className={clsx("flex h-full min-w-0 flex-1 items-center gap-2 pl-3 pr-4", className)}
     >
       {children}

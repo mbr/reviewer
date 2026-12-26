@@ -3,13 +3,13 @@
 //! **Attaching** ([`Core::attach_file`]) works offline: a file pasted, dropped or picked in a
 //! comment box (a draft, a reply, a comment, the review summary) is checked (an image — PNG,
 //! JPEG, GIF, WebP, SVG — up to [`MAX_UPLOAD_IMAGE_BYTES`], or a video — MP4, MOV, WebM — up to
-//! [`MAX_UPLOAD_VIDEO_BYTES`], whose bytes look like what its name says) and kept on this Mac:
+//! [`MAX_UPLOAD_VIDEO_BYTES`], whose bytes look like what its name says) and kept locally:
 //! written to `attachments/<key>.<extension>` under a fresh key, indexed by the attachment cache
 //! like a downloaded file (so comments show it the same way), and recorded in
 //! `local_attachments` (migration 0026) with the PR it's for. The box gets the markdown that
 //! shows it, linking [`LOCAL_LINK`]`<key>`: `![name](https://attachments.reviewer.invalid/<key>)`,
 //! or a video's link on a line of its own (how GitHub embeds one). `.invalid` never resolves, so
-//! a link that left this Mac by mistake leads nowhere.
+//! a link shared by mistake leads nowhere.
 //!
 //! **Uploading** waits until a comment that links one goes to GitHub: publishing (threads,
 //! queued replies, the summary, queued comments) or Send now. Before anything else is written,
@@ -18,8 +18,8 @@
 //! write to the repository — then W11) and replaces its links with GitHub's
 //! `https://github.com/user-attachments/assets/<uuid>`. Each file is uploaded once: GitHub's link
 //! is recorded, so a publish that fails later reuses it. The file is indexed under GitHub's key
-//! too, so the published comment shows it from this Mac without downloading it. A link whose
-//! file isn't on this Mac refuses the send, with nothing written.
+//! too, so the published comment shows it without downloading it. If a linked
+//! file is missing locally, nothing is sent.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -47,16 +47,16 @@ pub const MAX_UPLOAD_IMAGE_BYTES: u64 = 10 * 1024 * 1024;
 /// GitHub says so).
 pub const MAX_UPLOAD_VIDEO_BYTES: u64 = 100 * 1024 * 1024;
 
-/// How a comment links a file waiting on this Mac: this, then its key.
+/// A comment links a local file with this prefix followed by its key.
 pub const LOCAL_LINK: &str = "https://attachments.reviewer.invalid/";
 
 /// The computer the files wait on, as the messages below name it.
-#[cfg(windows)]
+#[cfg(not(target_os = "macos"))]
 const THIS_COMPUTER: &str = "this computer";
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 const THIS_COMPUTER: &str = "this Mac";
 
-/// A file put into a comment box, kept on this Mac until the comment is sent.
+/// A file put into a comment box, kept locally until the comment is sent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AttachedFile {
@@ -118,9 +118,9 @@ impl Core {
         })
     }
 
-    /// Uploads the files `bodies` link that wait on this Mac (W11, once each) and puts GitHub's
-    /// links in their place (see the module docs). Returns how many were uploaded now. Called
-    /// before anything else is written, inside the caller's audit scope.
+    /// Uploads local files linked from `bodies` (W11, once each) and substitutes
+    /// GitHub's links. Returns how many were uploaded now. Called before anything
+    /// else is written, inside the caller's audit scope.
     pub(crate) fn upload_local_attachments(
         &self,
         repository: &Repository,
@@ -181,8 +181,7 @@ impl Core {
             let now = rfc3339(SystemTime::now());
             self.store
                 .with(|conn| store::set_uploaded(conn, key, &url, &now))?;
-            // The published comment shows it from this Mac too (best effort: otherwise the next
-            // refresh downloads it).
+            // If caching fails, the next refresh downloads the published file.
             if let Some(remote) = attachment_keys(&url).into_iter().next() {
                 let _ = self.keep_as(local, file_name, &remote, &content_type, bytes.len(), &now);
             }

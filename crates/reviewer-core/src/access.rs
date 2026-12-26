@@ -1,5 +1,5 @@
 //! How the app reaches GitHub (ticket 31): the `gh` CLI login, or a restricted fine-grained
-//! personal access token kept in the macOS Keychain by the app shell.
+//! personal access token managed by the app shell.
 //!
 //! The core never sees the token. The shell builds the client (a [`reviewer_github::Client`] over
 //! `GhTransport` or `PatTransport`) and swaps it in with [`Core::set_github`]; the chosen mode and
@@ -42,7 +42,7 @@ pub enum AccessMode {
     /// The user's `gh` login (the default).
     #[default]
     Gh,
-    /// A fine-grained personal access token from the Keychain.
+    /// A fine-grained personal access token supplied by the app shell.
     Pat,
 }
 

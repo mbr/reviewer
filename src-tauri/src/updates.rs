@@ -94,6 +94,10 @@ pub enum UpdateProgress {
 
 /// Asks the latest release whether there's a newer version. `None`: this is the newest.
 pub async fn check(app: &AppHandle) -> Result<Option<AvailableUpdate>, ErrorMessage> {
+    // Linux builds are updated by the package manager, not GitHub releases.
+    if cfg!(target_os = "linux") {
+        return Ok(None);
+    }
     let found = updater(app)?
         .check()
         .await
@@ -228,6 +232,12 @@ fn since(changelog: &str, current: &str, target: &str) -> Vec<ReleaseNotes> {
 /// Windows the installer does, and the process exits inside the plugin). Only returns on
 /// failure, with the running app as it was.
 pub async fn install(app: AppHandle) -> Result<(), ErrorMessage> {
+    if cfg!(target_os = "linux") {
+        return Err(ErrorMessage::new(
+            "package_managed",
+            "Update Reviewer through your package manager.",
+        ));
+    }
     ensure_installed_app()?;
     let mut update = app.state::<Updates>().found().clone().ok_or_else(|| {
         ErrorMessage::new(

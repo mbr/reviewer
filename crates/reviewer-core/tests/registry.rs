@@ -289,7 +289,16 @@ fn git_is_resolved_on_the_injected_path() {
     assert_eq!(error.code(), "git_not_found");
     let environment = core.environment();
     assert_eq!(environment.git.path, None);
-    assert!(environment.git.missing_hint.is_some());
+    let hint = environment.git.missing_hint.expect("missing git hint");
+    let install = if cfg!(windows) {
+        "winget install --id Git.Git"
+    } else if cfg!(target_os = "macos") {
+        "xcode-select --install"
+    } else {
+        "sudo apt install git"
+    };
+    assert!(hint.contains(install), "{hint}");
+    assert!(error.to_string().contains(install), "{error}");
     assert_eq!(environment.search_path, path_str(&empty_bin));
 }
 

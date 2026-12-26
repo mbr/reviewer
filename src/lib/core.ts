@@ -61,7 +61,7 @@ export type Access = "read" | "write";
 export type OpenTarget = "finder" | "terminal" | "editor";
 
 export interface TerminalApp {
-  /** macOS: `terminal`, `iterm`, `ghostty`, `warp`, `wezterm`, `kitty`, `alacritty`. Windows: `windows-terminal`, `pwsh`, `powershell`, `cmd`. */
+  /** Platform-specific preference id for the launcher. */
   id: string;
   name: string;
   lastUsed: string | null;
@@ -69,7 +69,7 @@ export interface TerminalApp {
 
 export interface Terminals {
   installed: TerminalApp[];
-  /** What "Automatic" resolves to: a third-party terminal if one is installed, else Terminal. */
+  /** The automatically selected terminal id, empty if none was found. */
   automatic: string;
 }
 
@@ -78,7 +78,7 @@ export type EditorApp = TerminalApp;
 
 export interface Editors {
   installed: EditorApp[];
-  /** The most recently used installed editor; null when none is installed. */
+  /** The automatically selected editor id, null if none was found. */
   automatic: string | null;
 }
 
@@ -1908,7 +1908,7 @@ export const core = {
   /** Switches the core's GitHub client; token mode needs a saved token. */
   setGithubAccessMode: (mode: GitHubAccessMode) =>
     call<GitHubAccessStatus>("set_github_access_mode", { mode }),
-  /** Saves the token in the Keychain (never anywhere else) and clears read-only mode. */
+  /** Saves the token in the system credential store and clears read-only mode. */
   saveGithubToken: (token: string) => call<GitHubAccessStatus>("save_github_token", { token }),
   deleteGithubToken: () => call<GitHubAccessStatus>("delete_github_token"),
   setGithubReadOnly: (readOnly: boolean) =>
@@ -2415,8 +2415,13 @@ export interface GitHubAccessStatus {
   mode: GitHubAccessMode;
   /** The credentials can't write: publish, Send now and top-level comments are refused. */
   readOnly: boolean;
-  /** Whether a token is in the Keychain. The token itself never reaches the UI. */
-  token: { set: boolean; last4: string | null };
+  /** Status only: the saved token itself never reaches the UI. */
+  token: {
+    set: boolean;
+    last4: string | null;
+    /** Why the credential store could not be read, independent of the selected login. */
+    error?: string | null;
+  };
 }
 
 export interface ConnectionCheck {

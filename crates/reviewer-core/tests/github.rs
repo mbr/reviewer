@@ -29,10 +29,14 @@ fn github_status_reports_the_gh_login() {
     );
 }
 
-#[cfg(windows)]
-const INSTALL_GH: &str = "winget install --id GitHub.cli";
-#[cfg(not(windows))]
-const INSTALL_GH: &str = "brew install gh";
+/// The platform's installation command in the missing CLI diagnostic.
+const INSTALL_GH: &str = if cfg!(windows) {
+    "winget install --id GitHub.cli"
+} else if cfg!(target_os = "macos") {
+    "brew install gh"
+} else {
+    "sudo apt install gh"
+};
 
 #[test]
 fn github_status_explains_what_is_wrong() {
@@ -50,6 +54,7 @@ fn github_status_explains_what_is_wrong() {
         GitHubStatus::NotAuthenticated { message } if message.contains("gh auth login")
     ));
 
+    assert!(Error::GhMissing.to_string().contains(INSTALL_GH));
     sandbox.github.fail_next(OperationId::R1, Error::GhMissing);
     assert!(matches!(
         core.github_status(),

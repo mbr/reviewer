@@ -21,6 +21,11 @@ fn settings_list_every_catalog_operation_with_access_and_permission() {
             "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W10", "W11", "W12", "W13"
         ]
     );
+    let location = if cfg!(target_os = "macos") {
+        "on this Mac"
+    } else {
+        "on this computer"
+    };
     for row in rows {
         let expected_access = if row["id"].as_str().unwrap().starts_with('R') {
             "read"
@@ -28,6 +33,18 @@ fn settings_list_every_catalog_operation_with_access_and_permission() {
             "write"
         };
         assert_eq!(row["access"], expected_access, "{row}");
+        if row["id"] == "R13" {
+            assert!(
+                row["when"].as_str().expect("when").contains(location),
+                "{row}"
+            );
+        }
+        if row["id"] == "W11" {
+            assert!(
+                row["name"].as_str().expect("name").contains(location),
+                "{row}"
+            );
+        }
         for field in ["name", "when", "api", "patPermission"] {
             assert!(
                 !row[field].as_str().unwrap().is_empty(),

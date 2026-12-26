@@ -129,8 +129,7 @@ pub(super) fn save(conn: &Connection, row: &Row) -> Result<()> {
     Ok(())
 }
 
-/// An image or video put into a comment box, waiting on this Mac (`local_attachments`), with its
-/// file as the cache indexes it.
+/// An image or video waiting locally in `local_attachments`, with its cache entry.
 pub(super) struct Local {
     pub name: String,
     pub uploaded_url: Option<String>,

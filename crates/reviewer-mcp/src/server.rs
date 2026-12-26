@@ -1,7 +1,6 @@
 //! The app's side: a Unix-domain socket in the app's data folder, served while agents are turned
-//! on. On macOS it is readable and writable only by the user (0600, inside `~/Library`, which is
-//! theirs alone); on Windows it is an AF_UNIX socket (`uds_windows`) whose access is limited by
-//! the data folder's ACL.
+//! on. On macOS and Linux the socket has mode `0600`. On Windows access to
+//! the AF_UNIX socket (`uds_windows`) is limited by the data folder's ACL.
 //! One thread waits for connections; each connection gets a thread that answers its calls (the
 //! bridge sends one per connection) and ends with it. Idle, nothing runs.
 

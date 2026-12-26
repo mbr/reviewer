@@ -1,10 +1,10 @@
-import { IS_MAC } from "../../lib/platform";
+import { IS_WINDOWS } from "../../lib/platform";
 
 /**
- * Quotes a path for a shell when it needs it: POSIX single quotes on macOS; double quotes on
+ * Quotes a path for a shell when it needs it: single quotes on POSIX shells; double quotes on
  * Windows, which cmd, PowerShell and Git Bash all read (a Windows path can't hold a `"`).
  */
-export function shellQuote(path: string, mac: boolean = IS_MAC): string {
+export function shellQuote(path: string, posix: boolean = !IS_WINDOWS): string {
   if (/^[\w/.@+-]+$/.test(path)) return path;
-  return mac ? `'${path.replaceAll("'", `'\\''`)}'` : `"${path}"`;
+  return posix ? `'${path.replaceAll("'", `'\\''`)}'` : `"${path}"`;
 }
