@@ -15,15 +15,19 @@ permissions:
 # signed as an update, so what builds it must not change under a moved tag. Move them on purpose.
 jobs:
   test:
-    # Linux is left out on purpose: the Tauri shell needs GTK there, and the gh_contract
-    # tests race their fake-gh script ("Text file busy").
     name: test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-latest]
+        os: [macos-15, windows-latest, ubuntu-24.04]
     steps:
+      - name: Install Linux desktop and virtual display dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libdbus-1-dev librsvg2-dev dbus-x11 xvfb xauth xdotool
+          echo CARGO_PROFILE_DEV_DEBUG=0 >> "$GITHUB_ENV"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # Pinned to the Rust the code was checked with: a newer stable can bring new clippy lints,
       # which -D warnings turns into failures. Move it on purpose.
@@ -41,6 +45,11 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: npm test
       - run: npm run build
+      - name: Launch Reviewer under Xvfb
+        if: runner.os == 'Linux'
+        run: |
+          cargo build --locked -p reviewer --features tauri/custom-protocol
+          dbus-run-session -- xvfb-run -a ./scripts/linux-smoke.sh target/debug/reviewer
 
   installer:
     # Manual only: an unsigned NSIS installer for testers.
